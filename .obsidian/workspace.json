@@ -11,14 +11,10 @@
             "id": "e7fe5426c619572a",
             "type": "leaf",
             "state": {
-              "type": "markdown",
-              "state": {
-                "file": "clippings/new_clips/Global Vision Solution Provider.md",
-                "mode": "source",
-                "source": false
-              },
+              "type": "empty",
+              "state": {},
               "icon": "lucide-file",
-              "title": "Global Vision Solution Provider"
+              "title": "New tab"
             }
           }
         ]
@@ -188,8 +184,10 @@
   },
   "active": "e7fe5426c619572a",
   "lastOpenFiles": [
-    "clippings/processed/AVEVA Pipeline Integrity Monitor for real-time leak detection.md",
+    "clippings/new_clips/Proton Pricing Plans - Free & Paid Plans.md",
+    "clippings/processed/Global Vision Solution Provider.md",
     "clippings/new_clips/Global Vision Solution Provider.md",
+    "clippings/processed/AVEVA Pipeline Integrity Monitor for real-time leak detection.md",
     "clippings/processed/Pipeline Trainer – Where Pipeline Control Room Training Becomes Reality.md",
     "clippings/processed/EnerVista Launchpad  GE Vernova.md",
     "clippings/processed/PAC Machine Edition Software.md",
@@ -211,8 +209,6 @@
     "clippings/processed/FactoryTalk View-HMI Software   FactoryTalk.md",
     "clippings/processed/FactoryTalk Analytics   FactoryTalk.md",
     "clippings/processed/Operational Historian Software   FactoryTalk.md",
-    "clippings/processed/Programmable Controllers  Rockwell Automation.md",
-    "clippings/processed/Programmable Controllers  Rockwell Automation 1.md",
-    "clippings/processed/Automation Builder.md"
+    "clippings/processed/Programmable Controllers  Rockwell Automation.md"
   ]
 }
