@@ -8,35 +8,20 @@
         "type": "tabs",
         "children": [
           {
-            "id": "e7fe5426c619572a",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "clippings/new_clips/6ES7314-6EH04-0AB0.md",
-                "mode": "source",
-                "source": false
-              },
-              "icon": "lucide-file",
-              "title": "6ES7314-6EH04-0AB0"
-            }
-          },
-          {
             "id": "ad5b24cbbdc11f9e",
             "type": "leaf",
             "state": {
               "type": "markdown",
               "state": {
-                "file": "clippings/new_clips/S71500_tm_mfp_manual_en-US_en-US.pdf - SIMATIC S7-1500 Technology Module TM MFP - ID 109820481 - Industry Support Siemens 1.md",
+                "file": "clippings/new_clips/Mint Workbench.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "S71500_tm_mfp_manual_en-US_en-US.pdf - SIMATIC S7-1500 Technology Module TM MFP - ID 109820481 - Industry Support Siemens 1"
+              "title": "Mint Workbench"
             }
           }
-        ],
-        "currentTab": 1
+        ]
       }
     ],
     "direction": "vertical"
@@ -203,8 +188,13 @@
   },
   "active": "ad5b24cbbdc11f9e",
   "lastOpenFiles": [
-    "clippings/new_clips/S71500_tm_mfp_manual_en-US_en-US.pdf - SIMATIC S7-1500 Technology Module TM MFP - ID 109820481 - Industry Support Siemens.md",
+    "clippings/new_clips/ABB Ability Edgenius Operations Data Manager.md",
+    "clippings/new_clips/Mint Workbench.md",
+    "clippings/new_clips/Simplify edge management at scale with Red Hat Edge Manager.md",
+    "clippings/new_clips/s71500_TM-MFP_data_product_info_DE-EN_en-US.pdf - SIMATIC Product information for... - ID 109994836 - Industry Support Siemens.md",
     "clippings/new_clips/S71500_tm_mfp_manual_en-US_en-US.pdf - SIMATIC S7-1500 Technology Module TM MFP - ID 109820481 - Industry Support Siemens 1.md",
+    "clippings/processed/6ES7314-6EH04-0AB0.md",
+    "clippings/new_clips/S71500_tm_mfp_manual_en-US_en-US.pdf - SIMATIC S7-1500 Technology Module TM MFP - ID 109820481 - Industry Support Siemens.md",
     "clippings/new_clips/Digi XBee Hive Gateway.md",
     "clippings/new_clips/6ES7314-6EH04-0AB0.md",
     "clippings/processed/Proton Pricing Plans - Free & Paid Plans.md",
@@ -223,11 +213,6 @@
     "clippings/processed/ABB Ability Condition Monitoring for electrical systems (CMES).md",
     "clippings/processed/Ovation Automation Platform.md",
     "clippings/processed/DeltaV Control Studio Online.md",
-    "clippings/processed/Engineering Tools.md",
-    "clippings/processed/Emerson Wireless 1410 Gateway.md",
-    "clippings/processed/ROC800-Series Remote Operations Controller.md",
-    "clippings/processed/Terminal management system.md",
-    "clippings/processed/Flow Measurement  Flowmeter.md",
-    "clippings/processed/Industrial Network Products  Rockwell Automation.md"
+    "clippings/processed/Engineering Tools.md"
   ]
 }
