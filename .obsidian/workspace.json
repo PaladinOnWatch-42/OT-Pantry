@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "clippings/new_clips/Mint Workbench.md",
+                "file": "clippings/new_clips/Cyber Security Advisory - Mint Workbench I Path traversal Vulnerability.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Mint Workbench"
+              "title": "Cyber Security Advisory - Mint Workbench I Path traversal Vulnerability"
             }
           }
         ]
@@ -188,11 +188,13 @@
   },
   "active": "ee48328fa163781a",
   "lastOpenFiles": [
+    "clippings/new_clips/ABB_Cyber_Security_Advisory_MWI_CVE-2026-19438.pdf",
+    "clippings/new_clips/Unconfirmed 194407.crdownload",
     "clippings/new_clips/Mint Workbench.md",
+    "clippings/new_clips/Cyber Security Advisory - Mint Workbench I Path traversal Vulnerability.md",
     "clippings/processed/s71500_TM-MFP_data_product_info_DE-EN_en-US.pdf - SIMATIC Product information for... - ID 109994836 - Industry Support Siemens.md",
     "clippings/processed/Simplify edge management at scale with Red Hat Edge Manager.md",
     "clippings/processed/S71500_tm_mfp_manual_en-US_en-US.pdf - SIMATIC S7-1500 Technology Module TM MFP - ID 109820481 - Industry Support Siemens 1.md",
-    "clippings/new_clips/Mint Workbench.md",
     "clippings/processed/Digi XBee Hive Gateway.md",
     "clippings/processed/ABB Ability Edgenius Operations Data Manager.md",
     "clippings/new_clips/Jerrid Brown.md",
@@ -212,7 +214,6 @@
     "clippings/processed/Pipeline Trainer – Where Pipeline Control Room Training Becomes Reality.md",
     "clippings/processed/EnerVista Launchpad  GE Vernova.md",
     "clippings/processed/PAC Machine Edition Software.md",
-    "clippings/processed/Connected Asset Performance Management for Enterprise.md",
-    "clippings/processed/New Emerson Safety Controller Streamlines Integration, Offers Superior Safety and Functionality.md"
+    "clippings/processed/Connected Asset Performance Management for Enterprise.md"
   ]
 }
