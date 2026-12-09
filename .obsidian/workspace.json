@@ -11,14 +11,10 @@
             "id": "ad5b24cbbdc11f9e",
             "type": "leaf",
             "state": {
-              "type": "markdown",
-              "state": {
-                "file": "clippings/new_clips/Thermo Fisher Applied Biosystems Genetic Analyzers.md",
-                "mode": "source",
-                "source": false
-              },
+              "type": "empty",
+              "state": {},
               "icon": "lucide-file",
-              "title": "Thermo Fisher Applied Biosystems Genetic Analyzers"
+              "title": "New tab"
             }
           }
         ]
@@ -188,10 +184,11 @@
   },
   "active": "ad5b24cbbdc11f9e",
   "lastOpenFiles": [
+    "clippings/new_clips/Thermo Fisher Applied Biosystems Genetic Analyzers.md",
+    "clippings/processed/Thermo Fisher Applied Biosystems Genetic Analyzers.md",
     "clippings/processed/Mint Workbench.md",
     "clippings/processed/Cyber Security Advisory - Mint Workbench I Path traversal Vulnerability.md",
     "clippings/new_clips/Cyber Security Advisory - Mint Workbench I Path traversal Vulnerability.md",
-    "clippings/new_clips/Thermo Fisher Applied Biosystems Genetic Analyzers.md",
     "clippings/new_clips/ABB_Cyber_Security_Advisory_MWI_CVE-2026-19438.pdf",
     "clippings/new_clips/Unconfirmed 194407.crdownload",
     "clippings/new_clips/Mint Workbench.md",
@@ -214,7 +211,6 @@
     "clippings/processed/Global Vision Solution Provider.md",
     "clippings/new_clips/Global Vision Solution Provider.md",
     "clippings/processed/AVEVA Pipeline Integrity Monitor for real-time leak detection.md",
-    "clippings/processed/Pipeline Trainer – Where Pipeline Control Room Training Becomes Reality.md",
-    "clippings/processed/EnerVista Launchpad  GE Vernova.md"
+    "clippings/processed/Pipeline Trainer – Where Pipeline Control Room Training Becomes Reality.md"
   ]
 }
