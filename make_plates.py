@@ -37,7 +37,6 @@ ALPHABET = "ACDEFHJKMNPRTUVWXY3479"
 QR_MODULES = 37
 DECOY_GROUPS = 3
 GROUP_SIZE = 3
-UNUSED_PAIRS = 10
 QR_VERSION = 5          # 37 x 37 modules; every code uses the same size so the layers line up
 QR_ERROR = "m"
 
@@ -107,40 +106,87 @@ REWARD_HTML = """<style>
 REWARD_TITLE = "200 — All systems nominal"
 
 
-RABBIT = "%44%69%64%20%79%6F%75%20%74%72%79%20%65%6E%63%6F%64%69%6E%67%20%69%74%3F"
+RABBIT = "%44%69%64%20%79%6F%75%20%74%72%79%20%65%6E%63%6F%64%69%6E%67%20%69%74%3F"   # "Did you try encoding it?"
+RABBIT_SCENE = "".join(f"%{b:02X}" for b in b"Did you encode it?")   # the scene clue has less room
 
 
-def decoy_text(kind: str, real: str | None, rng: random.Random) -> str:
-    """A believable wrong clue in the real voice. Most keep the exact template with a wrong
-    character, so format alone never separates real from fake; the rest are poison (an extra or
-    lower-case character, a changed ordering instruction, or a rabbit hole)."""
-    tpl = SCENE_TEXT if kind == "s" else LIGHT_TEXT
-    while True:
-        c = rng.choice(ALPHABET)
-        r = rng.random()
-        if r < 0.6:
-            t = tpl.format(c=c)
-        elif r < 0.7:
-            t = tpl.format(c=c + rng.choice(ALPHABET))
-        elif r < 0.8:
-            t = tpl.format(c=c.lower())
-        elif r < 0.9:
-            if kind == "s":
-                t = rng.choice([" — but read it backwards once you see the bigger picture.",
-                                " — once in each direction, but only once you see the bigger picture.",
-                                " — take it from the bottom, but only once you see the bigger picture."])
-                t = "Sector order: " + c + t
-            else:
-                t = tpl.format(c=c).replace(rng.choice(["take it from the top", "lights all around"]),
-                                            rng.choice(["take it from the bottom", "lights once each way"]), 1)
-        else:
-            t = RABBIT
-        if t != real:
-            try:
-                qr_matrix(t)
-            except segno.DataOverflowError:
-                continue
-            return t
+SCENE_ORDER_POISON = [
+    " — but read it backwards once you see the bigger picture.",
+    " — once in each direction, but only once you see the bigger picture.",
+    " — take it from the bottom, but only once you see the bigger picture.",
+    " — but only once you see the bigger picture, then reverse it.",
+    " — but only once you see the bigger picture. Start from the other end.",
+    " — but only once you see the bigger picture, counting from Z.",
+    " — but only once you see the bigger picture, reading right to left.",
+]
+LIGHT_ORDER_POISON = [   # each at most 5 bytes longer than the real clue (the QR is full)
+    [("take it from the top", "take it from the bottom")],
+    [("lights all around", "lights once each way")],
+    [("lights all around", "lights the other way")],
+    [("vignettes in sector order", "vignettes in reverse order")],
+    [("take it from the top", "take it from the end")],
+    [("take it from the top", "take it from the bottom"), ("vignettes in sector order", "vignettes in reverse order")],
+]
+FULL_SET = string.ascii_uppercase + string.digits   # all 36, so a source dump shows no 22-character alphabet
+MIN_DECOYS = 26
+
+
+def decoy_texts(real_texts: set[str], real_leaders: list[str], rng: random.Random) -> list[tuple[str, str]]:
+    """Plan every decoy clue as (kind, text). Leaders are chosen so that, with the real codes, each
+    of the 36 characters leads at least one clue and counts stay as even as possible. Types: exact
+    template with a wrong character, character poison (two characters, or lower case), ordering
+    poison, and four rabbit holes with a leader like the real clues. No text repeats."""
+    counts = {c: 0 for c in FULL_SET}
+    for c in real_leaders:
+        counts[c] += 1
+    per_kind = {k: ["rabbit"] * 2 + ["order"] * 3 + ["two"] + ["wrong"] * 7 for k in "sb"}
+    per_kind["b"][-1] = "lower"
+    plan = [(k, t) for k in "sb" for t in per_kind[k]]
+    used = set(real_texts)
+    out = []
+
+    def build(kind: str, typ: str, c: str) -> str:
+        tpl = SCENE_TEXT if kind == "s" else LIGHT_TEXT
+        if typ == "wrong":
+            return tpl.format(c=c)
+        if typ == "two":
+            return tpl.format(c=c + rng.choice(ALPHABET))
+        if typ == "lower":
+            return tpl.format(c=c.lower())
+        if typ == "rabbit":
+            return f"Sector order: {c} — {RABBIT_SCENE}" if kind == "s" else f"{c} · {RABBIT}"
+        if kind == "s":
+            return "Sector order: " + c + rng.choice(SCENE_ORDER_POISON)
+        t = tpl.format(c=c)
+        for old, new in rng.choice(LIGHT_ORDER_POISON):
+            t = t.replace(old, new, 1)
+        return t
+
+    def place(kind: str, typ: str) -> None:
+        order = sorted(FULL_SET, key=lambda c: (counts[c], rng.random()))
+        for c in order:
+            for _ in range(8):
+                t = build(kind, typ, c)
+                if t in used:
+                    continue
+                try:
+                    qr_matrix(t)
+                except segno.DataOverflowError:
+                    continue
+                used.add(t)
+                counts[c] += 1
+                out.append((kind, t))
+                return
+        raise RuntimeError("no decoy text fits")
+
+    for kind, typ in plan:
+        place(kind, typ)
+    extra = 0
+    while min(counts.values()) == 0 and extra < 20:
+        place("sb"[extra % 2], "wrong")
+        extra += 1
+    rng.shuffle(out)
+    return out
 
 
 def ask_codes(label: str, names: list[str]) -> list[str]:
@@ -271,21 +317,29 @@ def main() -> None:
     xor = lambda p, q: [[p[y][x] ^ q[y][x] for x in range(len(p[y]))] for y in range(len(p))]
     noise = lambda: [[secrets.randbits(1) for _ in range(QR_MODULES)] for _ in range(QR_MODULES)]
 
+    # Decoy clues first (the planner needs the real texts and leaders), then the layers.
+    real_texts = {p["tpl"].format(c=p["code"]) for p in plates}
+    specs = decoy_texts(real_texts, [p["code"] for p in plates], rng)
+    pool = {k: [t for kk, t in specs if kk == k] for k in "sb"}
+
     # Decoy groups: one shared layer X that pairs with the first layer of GROUP_SIZE real plates
-    # and forms a valid-looking QR with a wrong character each time.
+    # and forms a valid-looking decoy QR each time.
     order = list(range(len(plates)))
     rng.shuffle(order)
     grouped = order[:DECOY_GROUPS * GROUP_SIZE]
     symbols = []
     decoy_pairs = 0
     extra_rows = []   # (kind, id, id) of decoy pairs that get a hotspot row too
+    decoy_list = []   # (kind, text) of every built decoy, for the report
     for g in range(DECOY_GROUPS):
         x = noise()
         xid = new_id()
         symbols.append((xid, x))
         for idx in grouped[g * GROUP_SIZE:(g + 1) * GROUP_SIZE]:
             p = plates[idx]
-            p["a"] = xor(x, qr_matrix(decoy_text(p["kind"], p["tpl"].format(c=p["code"]), rng)))
+            t = pool[p["kind"]].pop()
+            decoy_list.append((p["kind"], t))
+            p["a"] = xor(x, qr_matrix(t))
             p["xid"] = xid
             decoy_pairs += 1
     for p in plates:
@@ -295,14 +349,15 @@ def main() -> None:
         b = xor(a, real)
         p["ida"], p["idb"] = new_id(), new_id()
         symbols += [(p["ida"], a), (p["idb"], b)]
-    for _ in range(UNUSED_PAIRS):
-        kind = rng.choice(["s", "b"])
-        u = noise()
-        v = xor(u, qr_matrix(decoy_text(kind, None, rng)))
-        uid, vid = new_id(), new_id()
-        symbols += [(uid, u), (vid, v)]
-        extra_rows.append((kind, uid, vid))
-        decoy_pairs += 1
+    for kind in "sb":
+        for t in pool[kind]:
+            u = noise()
+            v = xor(u, qr_matrix(t))
+            uid, vid = new_id(), new_id()
+            symbols += [(uid, u), (vid, v)]
+            extra_rows.append((kind, uid, vid))
+            decoy_list.append((kind, t))
+            decoy_pairs += 1
 
     scene_rows = [[p["key"], *p["box"], p["ida"], p["idb"]] for p in plates if p["kind"] == "s"]
     light_rows = {p["key"]: [*p["box"], p["ida"], p["idb"]] for p in plates if p["kind"] == "b"}
@@ -348,6 +403,14 @@ def main() -> None:
     (args.out / "plates.svg").write_text(svg)
     (args.out / "plates.bin").write_bytes(blob)
     print(f"wrote {args.out}/plates.js, plates.svg, plates.bin ({len(blob) / 1e6:.1f} MB; {len(symbols)} layers, {decoy_pairs} decoy pairs)")
+    lead = set()
+    for _k, t in decoy_list:
+        lead.add((t.split(": ", 1)[1] if t.startswith("Sector order: ") else t)[0].upper())
+    lead |= set(scenes) | set(lights)
+    print(f"decoys: {len(decoy_list)}; characters leading a clue (real + decoy): {len(lead)} of 36")
+    if args.demo:
+        for i, (k, t) in enumerate(decoy_list, 1):
+            print(f"  decoy {i:2d} {'scene ' if k == 's' else 'banner'} {t}")
     print(f"server secrets (set on the Pages project, never in a repo):\n  AR_K={key.hex()}\n  AR_V={verifier}")
 
     if args.check:
