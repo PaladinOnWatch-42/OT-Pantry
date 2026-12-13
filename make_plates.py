@@ -342,7 +342,7 @@ def run_check(site_repo: Path, out: Path, expect: dict, answer: str, claim: str)
         shutil.copytree(css_src, site / "fonts", dirs_exist_ok=True)
     csp = build_site._CSP_BASE.format(hashes="".join(" " + h for h in sorted(build_site._inline_script_hashes(page))))
 
-    job = {"site": str(site), "csp": csp, "scenes": [s[0] for s in SCENES],
+    job = {"pickOrder": [k for k, _, _ in build_site._NOT_FOUND_SCENES], "site": str(site), "csp": csp, "scenes": [s[0] for s in SCENES],
            "sceneBoxes": {k: b for k, _, b in SCENES}, "lights": [[n, b] for n, b in LIGHTS],
            "answer": answer, "miss": answer[:-1] + ("A" if answer[-1] != "A" else "C")}
     res = subprocess.run(["node", str(HERE / "check_plates.mjs")], input=json.dumps(job),

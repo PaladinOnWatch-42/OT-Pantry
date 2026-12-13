@@ -65,7 +65,7 @@ async function shoot(page) {
 // Phone scenes: one load per scene, tap the centre of its plate.
 for (let i = 0; i < job.scenes.length; i++) {
   const key = job.scenes[i];
-  const { ctx, page } = await newPage({ width: 390, height: 844 }, i);
+  const { ctx, page } = await newPage({ width: 390, height: 844 }, job.pickOrder.indexOf(key));
   await page.goto(`${base}/no-such-page-${i}/`);
   await page.waitForLoadState('networkidle');
   const b = job.sceneBoxes[key];
