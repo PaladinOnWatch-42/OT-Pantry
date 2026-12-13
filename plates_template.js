@@ -56,19 +56,16 @@ doc.addEventListener('click',function(e){
     return;
   }
 });
-function b64(s){var r=atob(s),u=new Uint8Array(r.length);for(var i=0;i<r.length;i++)u[i]=r.charCodeAt(i);return u;}
-function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(x){return(x<16?'0':'')+x.toString(16);}).join('');}
 var q=location.pathname.replace(/[^A-Za-z0-9]/g,'').toUpperCase();
 if(q.length!==D.n||!new RegExp('^['+D.a+']+$').test(q)||!window.crypto||!crypto.subtle)return;
-var C=crypto.subtle,enc=new TextEncoder();
-C.importKey('raw',enc.encode(q),'PBKDF2',false,['deriveBits']).then(function(k){
-  return C.deriveBits({name:'PBKDF2',salt:b64(D.k[0]),iterations:D.k[1],hash:'SHA-256'},k,256);
-}).then(function(bits){
-  return C.digest('SHA-256',bits).then(function(h){
-    if(hex(h).slice(0,32)!==D.k[2])throw 0;
-    return Promise.all([C.importKey('raw',bits,'AES-GCM',false,['decrypt']),
-      fetch(D.k[3]).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer();})]);
-  });
+var C=crypto.subtle;
+function unhex(h){var u=new Uint8Array(h.length/2);for(var i=0;i<u.length;i++)u[i]=parseInt(h.substr(i*2,2),16);return u;}
+fetch(D.k[0],{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({p:q})}).then(function(r){
+  return r.json();
+}).then(function(j){
+  if(!j||typeof j.k!=='string'||j.k.length!==64)throw 0;
+  return Promise.all([C.importKey('raw',unhex(j.k),'AES-GCM',false,['decrypt']),
+    fetch(D.k[1]).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer();})]);
 }).then(function(x){
   var all=new Uint8Array(x[1]);
   return C.decrypt({name:'AES-GCM',iv:all.slice(0,12)},x[0],all.slice(12));

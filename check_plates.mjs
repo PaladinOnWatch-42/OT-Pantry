@@ -3,6 +3,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -16,6 +17,21 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
   '.woff2': 'font/woff2', '.css': 'text/css' };
 
 const server = http.createServer((req, res) => {
+  if (req.method === 'POST' && req.url === '/api/h') {
+    let body = '';
+    req.on('data', c => body += c);
+    req.on('end', () => {
+      let out = {};
+      try {
+        const q = String(JSON.parse(body).p || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        const v = crypto.createHmac('sha256', Buffer.from(job.ar_k, 'hex')).update(q).digest('hex');
+        if (v === job.ar_v) out = { k: job.ar_k };
+      } catch {}
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(out));
+    });
+    return;
+  }
   const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   const file = path.join(job.site, p);
   const headers = { 'Content-Security-Policy': job.csp };

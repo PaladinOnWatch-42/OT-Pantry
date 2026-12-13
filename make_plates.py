@@ -16,12 +16,12 @@ from __future__ import annotations
 import argparse
 import base64
 import getpass
-import hashlib
-import itertools
+import hmac
 import json
 import os
 import random
 import secrets
+import string
 import struct
 import subprocess
 import sys
@@ -34,7 +34,10 @@ HERE = Path(__file__).resolve().parent
 
 # Characters a code may use: one case, no look-alikes (0/O, 1/I/L, 2/Z, 5/S, 8/B, 6/G).
 ALPHABET = "ACDEFHJKMNPRTUVWXY3479"
-ITERATIONS = 600_000
+QR_MODULES = 37
+DECOY_GROUPS = 3
+GROUP_SIZE = 3
+UNUSED_PAIRS = 10
 QR_VERSION = 5          # 37 x 37 modules; every code uses the same size so the layers line up
 QR_ERROR = "m"
 
@@ -73,7 +76,6 @@ LIGHTS = [
     ("valve", (32.5, 79, 4.5, 18)),
     ("locomotive", (0, 60, 4, 22)),
 ]
-CLOCK = ["12", "2", "4", "6", "8", "10"]
 
 # The reward files: (key in the bundle, file stem looked for in --reward-dir, download name).
 REWARD_FILES = [
@@ -138,36 +140,6 @@ def path_for(bits: list[list[int]]) -> str:
             else:
                 x += 1
     return "".join(parts)
-
-
-def split(real: list[list[int]]) -> tuple[list[list[int]], list[list[int]]]:
-    """Two noise layers whose XOR is the real QR."""
-    a = [[secrets.randbits(1) for _ in row] for row in real]
-    b = [[a[y][x] ^ real[y][x] for x in range(len(real[y]))] for y in range(len(real))]
-    return a, b
-
-
-def derangement(items: list[str], rng: random.Random) -> list[str]:
-    while True:
-        p = items[:]
-        rng.shuffle(p)
-        if all(x != y for x, y in zip(items, p)):
-            return p
-
-
-def clock_labels(rng: random.Random) -> list[str]:
-    """Labels for the six lights (in true clockwise order) such that reading the lights in label
-    order is neither a rotation nor a reversal of the true order and shares no neighbouring pair
-    with it, so taking the labels at face value is wrong from any start in either direction."""
-    true_edges = {frozenset((i, (i + 1) % 6)) for i in range(6)}
-    good = []
-    for perm in itertools.permutations(range(6)):   # perm[i] = clock slot of light i
-        order = sorted(range(6), key=lambda i: perm[i])   # lights read in label order
-        edges = {frozenset((order[j], order[(j + 1) % 6])) for j in range(6)}
-        if not edges & true_edges:
-            good.append(perm)
-    perm = rng.choice(good)
-    return [CLOCK[perm[i]] for i in range(6)]
 
 
 def reward_files(reward_dir: Path | None, demo: bool) -> dict[str, tuple[bytes, str, str]]:
@@ -242,22 +214,62 @@ def main() -> None:
         print(f"demo answer: /{answer}/   claim code: {claim}")
 
     rng = random.SystemRandom()
-    sprite_ids = derangement([s for _, s, _ in SCENES], rng)
-    labels = clock_labels(rng)
 
-    symbols, scene_rows, light_rows, expect = [], [], [], {}
-    for (key, _sector, box), code, sid in zip(SCENES, scenes, sprite_ids):
-        text = SCENE_TEXT.format(c=code)
-        a, b = split(qr_matrix(text))
-        symbols += [(sid, a), (sid + "-n", b)]
-        scene_rows.append([key, *box, sid, sid + "-n"])
-        expect["s:" + key] = text
-    for (name, box), code, label in zip(LIGHTS, lights, labels):
-        text = LIGHT_TEXT.format(c=code)
-        a, b = split(qr_matrix(text))
-        symbols += [("c" + label, a), ("c" + label + "-n", b)]
-        light_rows.append([*box, "c" + label, "c" + label + "-n"])
-        expect["b:" + name] = text
+    # Every plate is a pair of noise layers whose XOR is its QR. Hotspot rows name the pair by
+    # opaque ids; nothing in the SVG says which layers belong together.
+    plates = []   # dicts: kind, key/name, box, text
+    for (key, _sector, box), code in zip(SCENES, scenes):
+        plates.append({"kind": "s", "key": key, "box": box, "tpl": SCENE_TEXT, "code": code})
+    for (name, box), code in zip(LIGHTS, lights):
+        plates.append({"kind": "b", "key": name, "box": box, "tpl": LIGHT_TEXT, "code": code})
+
+    def wrong(code):
+        return rng.choice([c for c in ALPHABET if c != code])
+
+    used = set()
+
+    def new_id():
+        while True:
+            i = rng.choice(string.ascii_lowercase) + "".join(rng.choice(string.ascii_lowercase + string.digits) for _ in range(5))
+            if i not in used:
+                used.add(i)
+                return i
+
+    xor = lambda p, q: [[p[y][x] ^ q[y][x] for x in range(len(p[y]))] for y in range(len(p))]
+    noise = lambda: [[secrets.randbits(1) for _ in range(QR_MODULES)] for _ in range(QR_MODULES)]
+
+    # Decoy groups: one shared layer X that pairs with the first layer of GROUP_SIZE real plates
+    # and forms a valid-looking QR with a wrong character each time.
+    order = list(range(len(plates)))
+    rng.shuffle(order)
+    grouped = order[:DECOY_GROUPS * GROUP_SIZE]
+    symbols = []
+    decoy_pairs = 0
+    for g in range(DECOY_GROUPS):
+        x = noise()
+        xid = new_id()
+        symbols.append((xid, x))
+        for idx in grouped[g * GROUP_SIZE:(g + 1) * GROUP_SIZE]:
+            plates[idx]["a"] = xor(x, qr_matrix(plates[idx]["tpl"].format(c=wrong(plates[idx]["code"]))))
+            decoy_pairs += 1
+    for p in plates:
+        text = p["tpl"].format(c=p["code"])
+        real = qr_matrix(text)
+        a = p.get("a") or noise()
+        b = xor(a, real)
+        p["ida"], p["idb"] = new_id(), new_id()
+        symbols += [(p["ida"], a), (p["idb"], b)]
+    for _ in range(UNUSED_PAIRS):
+        tpl = rng.choice([SCENE_TEXT, LIGHT_TEXT])
+        u = noise()
+        v = xor(u, qr_matrix(tpl.format(c=rng.choice(ALPHABET))))
+        symbols += [(new_id(), u), (new_id(), v)]
+        decoy_pairs += 1
+
+    scene_rows = [[p["key"], *p["box"], p["ida"], p["idb"]] for p in plates if p["kind"] == "s"]
+    light_rows = {p["key"]: [*p["box"], p["ida"], p["idb"]] for p in plates if p["kind"] == "b"}
+    light_rows = [light_rows[n] for n, _ in LIGHTS]
+    expect = {f"{p['kind']}:{p['key']}": p["tpl"].format(c=p["code"]) for p in plates}
     rng.shuffle(symbols)
     rng.shuffle(scene_rows)
     order = list(range(6))
@@ -266,16 +278,15 @@ def main() -> None:
     size = len(symbols[0][1])
 
     files = reward_files(args.reward_dir, args.demo)
-    salt = secrets.token_bytes(16)
-    key = hashlib.pbkdf2_hmac("sha256", answer.encode(), salt, ITERATIONS, 32)
-    check = hashlib.sha256(key).hexdigest()[:32]
+    key = secrets.token_bytes(32)
+    verifier = hmac.new(key, answer.encode(), "sha256").hexdigest()
     iv = secrets.token_bytes(12)
     blob = iv + AESGCM(key).encrypt(iv, bundle(files, claim), None)
 
     data = {
         "m": size, "v": "/404-art/plates.svg", "n": len(answer), "a": ALPHABET,
         "s": scene_rows, "b": light_rows_out,
-        "k": [base64.b64encode(salt).decode(), ITERATIONS, check, "/404-art/plates.bin"],
+        "k": ["/api/h", "/404-art/plates.bin"],
     }
     js = (HERE / "plates_template.js").read_text().replace("__DATA__", json.dumps(data, separators=(",", ":")))
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" style="display:none">'
@@ -286,10 +297,11 @@ def main() -> None:
     (args.out / "plates.js").write_text(js)
     (args.out / "plates.svg").write_text(svg)
     (args.out / "plates.bin").write_bytes(blob)
-    print(f"wrote {args.out}/plates.js, plates.svg, plates.bin ({len(blob) / 1e6:.1f} MB)")
+    print(f"wrote {args.out}/plates.js, plates.svg, plates.bin ({len(blob) / 1e6:.1f} MB; {len(symbols)} layers, {decoy_pairs} decoy pairs)")
+    print(f"server secrets (set on the Pages project, never in a repo):\n  AR_K={key.hex()}\n  AR_V={verifier}")
 
     if args.check:
-        run_check(args.check.resolve(), args.out.resolve(), expect, answer, claim)
+        run_check(args.check.resolve(), args.out.resolve(), expect, answer, claim, key.hex(), verifier, len(plates) + decoy_pairs)
 
 
 def single_layers_decoding(svg: Path) -> list[str]:
@@ -310,7 +322,47 @@ def single_layers_decoding(svg: Path) -> list[str]:
     return found
 
 
-def run_check(site_repo: Path, out: Path, expect: dict, answer: str, claim: str) -> None:
+def svg_layers(svg: Path) -> dict[str, list[list[int]]]:
+    import re
+    out = {}
+    for sid, size, d in re.findall(r'<symbol id="([^"]+)" viewBox="0 0 (\d+) \d+"><path fill="currentColor" d="([^"]*)"', svg.read_text()):
+        n = int(size)
+        m = [[0] * n for _ in range(n)]
+        for x, y, w in re.findall(r"M(\d+) (\d+)h(\d+)", d):
+            for i in range(int(w)):
+                m[int(y)][int(x) + i] = 1
+        out[sid] = m
+    return out
+
+
+def decode_matrix(m: list[list[int]]) -> list[str]:
+    import zxingcpp
+    from PIL import Image, ImageDraw
+    n, k = len(m), 6
+    im = Image.new("L", ((n + 8) * k, (n + 8) * k), 255)
+    dr = ImageDraw.Draw(im)
+    for y, row in enumerate(m):
+        for x, v in enumerate(row):
+            if v:
+                dr.rectangle([(x + 4) * k, (y + 4) * k, (x + 5) * k - 1, (y + 5) * k - 1], fill=0)
+    return [r.text for r in zxingcpp.read_barcodes(im)]
+
+
+def decodable_pairs(svg: Path) -> list[tuple[str, str, str]]:
+    """Every pair of layers whose XOR is a readable QR: what someone who dumps the whole file finds."""
+    layers = svg_layers(svg)
+    ids = sorted(layers)
+    found = []
+    for i, a in enumerate(ids):
+        for b in ids[i + 1:]:
+            m = [[layers[a][y][x] ^ layers[b][y][x] for x in range(len(layers[a][y]))] for y in range(len(layers[a]))]
+            t = decode_matrix(m)
+            if t:
+                found.append((a, b, t[0]))
+    return found
+
+
+def run_check(site_repo: Path, out: Path, expect: dict, answer: str, claim: str, ar_k: str, ar_v: str, n_pairs: int) -> None:
     """Build a 404-only site with these files and drive it in a real browser: tap every target,
     decode what the screen shows, and open the reward with the answer and with a near miss."""
     import shutil
@@ -344,7 +396,7 @@ def run_check(site_repo: Path, out: Path, expect: dict, answer: str, claim: str)
 
     job = {"pickOrder": [k for k, _, _ in build_site._NOT_FOUND_SCENES], "site": str(site), "csp": csp, "scenes": [s[0] for s in SCENES],
            "sceneBoxes": {k: b for k, _, b in SCENES}, "lights": [[n, b] for n, b in LIGHTS],
-           "answer": answer, "miss": answer[:-1] + ("A" if answer[-1] != "A" else "C")}
+           "ar_k": ar_k, "ar_v": ar_v, "answer": answer, "miss": answer[:-1] + ("A" if answer[-1] != "A" else "C")}
     res = subprocess.run(["node", str(HERE / "check_plates.mjs")], input=json.dumps(job),
                          capture_output=True, text=True, timeout=900)
     if res.returncode:
@@ -367,6 +419,14 @@ def run_check(site_repo: Path, out: Path, expect: dict, answer: str, claim: str)
     lone = single_layers_decoding(out / "plates.svg")
     bad += bool(lone)
     print(f"  {'ok  ' if not lone else 'FAIL'} no layer scans on its own" + (f": {lone}" if lone else ""))
+    import re
+    pairs = decodable_pairs(out / "plates.svg")
+    shapes = [re.compile("^" + re.escape(t).replace(re.escape("{c}"), f"[{ALPHABET}]") + "$") for t in (SCENE_TEXT, LIGHT_TEXT)]
+    clean = [p for p in pairs if any(r.match(p[2]) for r in shapes)]
+    ok = len(clean) >= n_pairs
+    bad += not ok
+    print(f"  {'ok  ' if ok else 'FAIL'} source dump: {len(pairs)} layer pairs decode, {len(clean)} of them read as clean clues "
+          f"(22 real + {n_pairs - 22} built decoys, the rest are accidental)")
     r = result["reward"]
     ok = claim in r["text"] and r["images"] > 0 and r["links"] == 3
     bad += not ok
