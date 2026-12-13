@@ -42,13 +42,12 @@ QR_ERROR = "m"
 SCENE_TEXT = "Sector order: {c} — but only once you see the bigger picture."
 LIGHT_TEXT = "{c} · goto /<take it from the top, lights all around><vignettes in sector order>/"
 
-# The 16 phone scenes in sector order (CISA's alphabetical list), with the plate's box as
+# The 16 phone scenes in sector order (alphabetical by the labels on the site's /sectors/ page), with the plate's box as
 # percentages of the image: left, top, width, height. Measured 2026-12-12 from the 640 px copies.
 SCENES = [
     ("distillation", "chemical", (50, 45, 31, 16)),
     ("escalator", "commercial", (49, 64, 26, 19)),
     ("tower", "communications", (62, 42, 18, 13)),
-    ("line", "manufacturing", (50, 29, 17, 22)),
     ("spillway", "dams", (66, 32, 23, 17)),
     ("launcher", "defense", (64, 29, 24, 15)),
     ("engine", "emergency", (45, 44, 18, 16)),
@@ -58,6 +57,7 @@ SCENES = [
     ("session", "government", (20, 64, 32, 13)),
     ("or", "healthcare", (2, 27, 15, 16)),
     ("pager", "it", (22, 60, 32, 10)),
+    ("line", "manufacturing", (50, 29, 17, 22)),
     ("reactor", "nuclear", (10, 71, 40, 23)),
     ("locomotive", "transportation", (58, 15, 27, 11)),
     ("valve", "water", (44, 44, 13, 13)),
@@ -321,6 +321,10 @@ def run_check(site_repo: Path, out: Path, expect: dict, answer: str, claim: str)
 
     sys.path.insert(0, str(site_repo / "scripts"))
     import build_site  # noqa: E402
+    labels = [lab for lab, *_ in build_site._SECTORS]
+    if len(labels) != len(SCENES) or labels != sorted(labels, key=str.lower):
+        sys.exit("check: the site's sector list is not alphabetical by label, or its length differs "
+                 "from SCENES; the answer order would no longer match the /sectors/ page")
     tmp = Path(tempfile.mkdtemp(prefix="plates-check-"))
     src = tmp / "plates"
     src.mkdir()
