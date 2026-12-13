@@ -107,6 +107,42 @@ REWARD_HTML = """<style>
 REWARD_TITLE = "200 — All systems nominal"
 
 
+RABBIT = "%44%69%64%20%79%6F%75%20%74%72%79%20%65%6E%63%6F%64%69%6E%67%20%69%74%3F"
+
+
+def decoy_text(kind: str, real: str | None, rng: random.Random) -> str:
+    """A believable wrong clue in the real voice. Most keep the exact template with a wrong
+    character, so format alone never separates real from fake; the rest are poison (an extra or
+    lower-case character, a changed ordering instruction, or a rabbit hole)."""
+    tpl = SCENE_TEXT if kind == "s" else LIGHT_TEXT
+    while True:
+        c = rng.choice(ALPHABET)
+        r = rng.random()
+        if r < 0.6:
+            t = tpl.format(c=c)
+        elif r < 0.7:
+            t = tpl.format(c=c + rng.choice(ALPHABET))
+        elif r < 0.8:
+            t = tpl.format(c=c.lower())
+        elif r < 0.9:
+            if kind == "s":
+                t = rng.choice([" — but read it backwards once you see the bigger picture.",
+                                " — once in each direction, but only once you see the bigger picture.",
+                                " — take it from the bottom, but only once you see the bigger picture."])
+                t = "Sector order: " + c + t
+            else:
+                t = tpl.format(c=c).replace(rng.choice(["take it from the top", "lights all around"]),
+                                            rng.choice(["take it from the bottom", "lights once each way"]), 1)
+        else:
+            t = RABBIT
+        if t != real:
+            try:
+                qr_matrix(t)
+            except segno.DataOverflowError:
+                continue
+            return t
+
+
 def ask_codes(label: str, names: list[str]) -> list[str]:
     print(f"\n{label}")
     out = []
@@ -223,9 +259,6 @@ def main() -> None:
     for (name, box), code in zip(LIGHTS, lights):
         plates.append({"kind": "b", "key": name, "box": box, "tpl": LIGHT_TEXT, "code": code})
 
-    def wrong(code):
-        return rng.choice([c for c in ALPHABET if c != code])
-
     used = set()
 
     def new_id():
@@ -245,12 +278,15 @@ def main() -> None:
     grouped = order[:DECOY_GROUPS * GROUP_SIZE]
     symbols = []
     decoy_pairs = 0
+    extra_rows = []   # (kind, id, id) of decoy pairs that get a hotspot row too
     for g in range(DECOY_GROUPS):
         x = noise()
         xid = new_id()
         symbols.append((xid, x))
         for idx in grouped[g * GROUP_SIZE:(g + 1) * GROUP_SIZE]:
-            plates[idx]["a"] = xor(x, qr_matrix(plates[idx]["tpl"].format(c=wrong(plates[idx]["code"]))))
+            p = plates[idx]
+            p["a"] = xor(x, qr_matrix(decoy_text(p["kind"], p["tpl"].format(c=p["code"]), rng)))
+            p["xid"] = xid
             decoy_pairs += 1
     for p in plates:
         text = p["tpl"].format(c=p["code"])
@@ -260,21 +296,35 @@ def main() -> None:
         p["ida"], p["idb"] = new_id(), new_id()
         symbols += [(p["ida"], a), (p["idb"], b)]
     for _ in range(UNUSED_PAIRS):
-        tpl = rng.choice([SCENE_TEXT, LIGHT_TEXT])
+        kind = rng.choice(["s", "b"])
         u = noise()
-        v = xor(u, qr_matrix(tpl.format(c=rng.choice(ALPHABET))))
-        symbols += [(new_id(), u), (new_id(), v)]
+        v = xor(u, qr_matrix(decoy_text(kind, None, rng)))
+        uid, vid = new_id(), new_id()
+        symbols += [(uid, u), (vid, v)]
+        extra_rows.append((kind, uid, vid))
         decoy_pairs += 1
 
     scene_rows = [[p["key"], *p["box"], p["ida"], p["idb"]] for p in plates if p["kind"] == "s"]
     light_rows = {p["key"]: [*p["box"], p["ida"], p["idb"]] for p in plates if p["kind"] == "b"}
     light_rows = [light_rows[n] for n, _ in LIGHTS]
+    for p in plates:
+        if p.get("xid"):
+            extra_rows.append((p["kind"], p["xid"], p["ida"]))
+    real_boxes = {k: [p["box"] for p in plates if p["kind"] == k] for k in "sb"}
+    for kind, i1, i2 in extra_rows:
+        w, h = rng.choice(real_boxes[kind])[2:]
+        left = rng.choice([rng.uniform(130, 190), rng.uniform(-110, -50)])   # never inside a tap target
+        top = rng.uniform(5, 80)
+        box = [round(left, 1), round(top, 1), w, h]
+        if kind == "s":
+            scene_rows.append([rng.choice(SCENES)[0], *box, i1, i2])
+        else:
+            light_rows.append([*box, i1, i2])
     expect = {f"{p['kind']}:{p['key']}": p["tpl"].format(c=p["code"]) for p in plates}
     rng.shuffle(symbols)
     rng.shuffle(scene_rows)
-    order = list(range(6))
-    rng.shuffle(order)
-    light_rows_out = [light_rows[i] for i in order]
+    rng.shuffle(light_rows)
+    light_rows_out = light_rows
     size = len(symbols[0][1])
 
     files = reward_files(args.reward_dir, args.demo)
@@ -284,9 +334,9 @@ def main() -> None:
     blob = iv + AESGCM(key).encrypt(iv, bundle(files, claim), None)
 
     data = {
-        "m": size, "v": "/404-art/plates.svg", "n": len(answer), "a": ALPHABET,
+        "m": size, "v": "/404-art/plates.svg",
         "s": scene_rows, "b": light_rows_out,
-        "k": ["/api/h", "/404-art/plates.bin"],
+        "k": ["/api/h"],
     }
     js = (HERE / "plates_template.js").read_text().replace("__DATA__", json.dumps(data, separators=(",", ":")))
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" style="display:none">'
@@ -380,7 +430,7 @@ def run_check(site_repo: Path, out: Path, expect: dict, answer: str, claim: str,
     tmp = Path(tempfile.mkdtemp(prefix="plates-check-"))
     src = tmp / "plates"
     src.mkdir()
-    for n in ("plates.js", "plates.svg", "plates.bin"):
+    for n in ("plates.js", "plates.svg"):
         shutil.copy2(out / n, src / n)
     build_site._NOT_FOUND_EXTRAS_SRC = src
     site = tmp / "site"
@@ -396,7 +446,7 @@ def run_check(site_repo: Path, out: Path, expect: dict, answer: str, claim: str,
 
     job = {"pickOrder": [k for k, _, _ in build_site._NOT_FOUND_SCENES], "site": str(site), "csp": csp, "scenes": [s[0] for s in SCENES],
            "sceneBoxes": {k: b for k, _, b in SCENES}, "lights": [[n, b] for n, b in LIGHTS],
-           "ar_k": ar_k, "ar_v": ar_v, "answer": answer, "miss": answer[:-1] + ("A" if answer[-1] != "A" else "C")}
+           "ar_k": ar_k, "ar_v": ar_v, "bin": str(out / "plates.bin"), "answer": answer, "miss": answer[:-1] + ("A" if answer[-1] != "A" else "C")}
     res = subprocess.run(["node", str(HERE / "check_plates.mjs")], input=json.dumps(job),
                          capture_output=True, text=True, timeout=900)
     if res.returncode:
@@ -423,10 +473,25 @@ def run_check(site_repo: Path, out: Path, expect: dict, answer: str, claim: str,
     pairs = decodable_pairs(out / "plates.svg")
     shapes = [re.compile("^" + re.escape(t).replace(re.escape("{c}"), f"[{ALPHABET}]") + "$") for t in (SCENE_TEXT, LIGHT_TEXT)]
     clean = [p for p in pairs if any(r.match(p[2]) for r in shapes)]
-    ok = len(clean) >= n_pairs
+    ok = len(pairs) >= n_pairs and len(clean) >= 22 + 5
     bad += not ok
     print(f"  {'ok  ' if ok else 'FAIL'} source dump: {len(pairs)} layer pairs decode, {len(clean)} of them read as clean clues "
-          f"(22 real + {n_pairs - 22} built decoys, the rest are accidental)")
+          f"(22 real, {n_pairs - 22} built decoys: some exact-template, the rest poison; others are accidental)")
+    import json as _json
+    js = (out / "plates.js").read_text()
+    svg_text = (out / "plates.svg").read_text()
+    table = _json.loads(re.search(r"var D=(\{.*?\});\n", js, re.S).group(1))
+    rows = [(r[1:5], r[5:7]) for r in table["s"]] + [(r[0:4], r[4:6]) for r in table["b"]]
+    reachable = [r for r in rows if r[0][0] < 100 and r[0][0] + r[0][2] > 0 and r[0][1] < 100 and r[0][1] + r[0][3] > 0]
+    ok = len(reachable) == 22 and len(rows) > 22
+    bad += not ok
+    print(f"  {'ok  ' if ok else 'FAIL'} hotspots: {len(rows)} table rows, {len(reachable)} reachable by a tap (22 real); decoy boxes sit outside every tap target")
+    leaks = [w for w in (ALPHABET, "salt", "pbkdf2", "iterations") if w in js]
+    leaks += [w for w in ("chemical", "water", "nuclear", "dams", "-n\"") if w in js or w in svg_text]
+    leaks += re.findall(r'id="c(?:12|2|4|6|8|10)(?:-n)?"', svg_text)
+    ok = not leaks and "plates.bin" not in js
+    bad += not ok
+    print(f"  {'ok  ' if ok else 'FAIL'} client bundle: no hash, salt, length, alphabet, sector names or labelled ids" + (f" ({leaks})" if leaks else ""))
     r = result["reward"]
     ok = claim in r["text"] and r["images"] > 0 and r["links"] == 3
     bad += not ok

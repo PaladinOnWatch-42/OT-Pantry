@@ -17,6 +17,7 @@ generator asks for them at the prompt and writes none of them to disk.
   Valve, Locomotive), then the 16 scene codes in CISA sector order (Chemical … Water, the order of
   `SCENES` in `make_plates.py`). 22 characters. Case and punctuation in the path are ignored.
 - **Server check (since 2026-12-13):** the page no longer derives a key from the path. A plausible path is POSTed to a Pages Function (`arcana_function.js`, route `/api/h`) that compares an HMAC against a secret and, only if right, returns the key for `plates.bin`. Wrong and throttled answers get the same empty reply. Throttle: a Durable Object counter (`arcana_rl_worker.js`), 20 per IP and 600 total per hour. Secrets `AR_K`/`AR_V` are printed once by the generator and set on the Pages project; never commit them.
+- **No static reward:** `plates.bin` is not a site file; it lives in a KV key (`REWARD`, key `b`) and the function returns it with the key in an `x-k` header only for a right answer. The client has no length, alphabet, salt or hash; it only sends paths of 12-64 letters/digits.
 - **Source-only decoys:** the SVG has 3 shared layers that pair with several plates and 10 unused pairs, all reading as believable clues; opaque layer ids. Only the hotspot table says which pair is real.
 - **Reward (old note, before the server check):** visiting `/<answer>/` loads the normal 404 page; `plates.js` derives a key from the
   path (PBKDF2-SHA256, 600,000 rounds), and if it matches, decrypts `plates.bin` (AES-256-GCM) and
@@ -53,7 +54,7 @@ Content-Security-Policy, taps every target in Chromium, decodes each QR off the 
 no layer scans alone, opens the reward with the answer and confirms a near miss shows nothing.
 It writes screenshots into `out/` (the reward one shows the claim code: do not share or commit).
 
-Then copy `out/plates.js`, `out/plates.svg`, `out/plates.bin` into
+Then copy `out/plates.js` and `out/plates.svg` (not `plates.bin`: upload it to the KV key above) into
 `OT-ad-visories/docs/site-assets/404/plates/` and commit there. The build links them only when all
 three are present (`_not_found_extras_present` in `scripts/build_site.py`). Removing them reverts
 the 404 page; nothing secret is ever in that repo's history.

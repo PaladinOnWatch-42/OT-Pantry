@@ -21,14 +21,17 @@ const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', c => body += c);
     req.on('end', () => {
-      let out = {};
       try {
         const q = String(JSON.parse(body).p || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
         const v = crypto.createHmac('sha256', Buffer.from(job.ar_k, 'hex')).update(q).digest('hex');
-        if (v === job.ar_v) out = { k: job.ar_k };
+        if (v === job.ar_v) {
+          res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'x-k': job.ar_k });
+          res.end(fs.readFileSync(job.bin));
+          return;
+        }
       } catch {}
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(out));
+      res.end('{}');
     });
     return;
   }

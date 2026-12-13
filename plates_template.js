@@ -1,3 +1,4 @@
+// This puzzle is meant to be solved by eye. Reading the source will spoil it.
 (function(){
 var D=__DATA__;
 var doc=document;
@@ -49,23 +50,23 @@ doc.addEventListener('click',function(e){
   var f=e.target.closest&&e.target.closest('.nf-scene');
   if(!f)return;
   var g=f.querySelector('img'),k=f.getAttribute('data-scene');
+  p=pct(e,g,g.naturalWidth,g.naturalHeight);
   for(i=0;i<D.s.length;i++){
-    if(D.s[i][0]!==k)continue;
-    p=pct(e,g,g.naturalWidth,g.naturalHeight);
-    if(inside(p,D.s[i].slice(1)))show(D.s[i][5],D.s[i][6]);
-    return;
+    if(D.s[i][0]===k&&inside(p,D.s[i].slice(1))){show(D.s[i][5],D.s[i][6]);return;}
   }
 });
-var q=location.pathname.replace(/[^A-Za-z0-9]/g,'').toUpperCase();
-if(q.length!==D.n||!new RegExp('^['+D.a+']+$').test(q)||!window.crypto||!crypto.subtle)return;
+var raw=location.pathname,q;
+try{q=decodeURIComponent(raw);}catch(x){q=raw;}
+q=q.replace(/[^A-Za-z0-9]/g,'');
+if(q.length<12||q.length>64||!window.crypto||!crypto.subtle)return;
 var C=crypto.subtle;
 function unhex(h){var u=new Uint8Array(h.length/2);for(var i=0;i<u.length;i++)u[i]=parseInt(h.substr(i*2,2),16);return u;}
-fetch(D.k[0],{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({p:q})}).then(function(r){
-  return r.json();
-}).then(function(j){
-  if(!j||typeof j.k!=='string'||j.k.length!==64)throw 0;
-  return Promise.all([C.importKey('raw',unhex(j.k),'AES-GCM',false,['decrypt']),
-    fetch(D.k[1]).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer();})]);
+fetch(D.k[0],{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({p:raw})}).then(function(r){
+  var k=r.headers.get('x-k');
+  return r.arrayBuffer().then(function(buf){
+    if(!r.ok||!k||k.length!==64)throw 0;
+    return Promise.all([C.importKey('raw',unhex(k),'AES-GCM',false,['decrypt']),buf]);
+  });
 }).then(function(x){
   var all=new Uint8Array(x[1]);
   return C.decrypt({name:'AES-GCM',iv:all.slice(0,12)},x[0],all.slice(12));
