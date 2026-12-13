@@ -552,9 +552,11 @@ def run_check(site_repo: Path, out: Path, expect: dict, answer: str, claim: str,
     leaks = [w for w in (ALPHABET, "salt", "pbkdf2", "iterations") if w in js]
     leaks += [w for w in ("chemical", "water", "nuclear", "dams", "-n\"") if w in js or w in svg_text]
     leaks += re.findall(r'id="c(?:12|2|4|6|8|10)(?:-n)?"', svg_text)
+    leaks += re.findall(r"(?i)puzzle|solve|spoil|decoy|easter|\bARG\b", js + svg_text)
+    leaks += ["a comment line"] if re.search(r"(?m)^\s*(//|/\*)", js) else []
     ok = not leaks and "plates.bin" not in js
     bad += not ok
-    print(f"  {'ok  ' if ok else 'FAIL'} client bundle: no hash, salt, length, alphabet, sector names or labelled ids" + (f" ({leaks})" if leaks else ""))
+    print(f"  {'ok  ' if ok else 'FAIL'} client bundle: no hash, salt, length, alphabet, sector names, labelled ids, comments or puzzle wording" + (f" ({leaks})" if leaks else ""))
     r = result["reward"]
     ok = claim in r["text"] and r["images"] > 0 and r["links"] == 3
     bad += not ok

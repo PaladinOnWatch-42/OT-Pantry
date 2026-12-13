@@ -1,4 +1,3 @@
-// This puzzle is meant to be solved by eye. Reading the source will spoil it.
 (function(){
 var D=__DATA__;
 var doc=document;
