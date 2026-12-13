@@ -16,7 +16,9 @@ generator asks for them at the prompt and writes none of them to disk.
 - **Answer:** the six flashlight codes clockwise from Unit 404 (Unit, Line, Tower, Combine,
   Valve, Locomotive), then the 16 scene codes in CISA sector order (Chemical … Water, the order of
   `SCENES` in `make_plates.py`). 22 characters. Case and punctuation in the path are ignored.
-- **Reward:** visiting `/<answer>/` loads the normal 404 page; `plates.js` derives a key from the
+- **Server check (since 2026-12-13):** the page no longer derives a key from the path. A plausible path is POSTed to a Pages Function (`arcana_function.js`, route `/api/h`) that compares an HMAC against a secret and, only if right, returns the key for `plates.bin`. Wrong and throttled answers get the same empty reply. Throttle: a Durable Object counter (`arcana_rl_worker.js`), 20 per IP and 600 total per hour. Secrets `AR_K`/`AR_V` are printed once by the generator and set on the Pages project; never commit them.
+- **Source-only decoys:** the SVG has 3 shared layers that pair with several plates and 10 unused pairs, all reading as believable clues; opaque layer ids. Only the hotspot table says which pair is real.
+- **Reward (old note, before the server check):** visiting `/<answer>/` loads the normal 404 page; `plates.js` derives a key from the
   path (PBKDF2-SHA256, 600,000 rounds), and if it matches, decrypts `plates.bin` (AES-256-GCM) and
   turns the page into the reward: preview, three downloads, claim code. Any other path is an
   ordinary 404, with no sign anything was checked.
