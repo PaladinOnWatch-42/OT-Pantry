@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Generate the 404 extras (plates.js, plates.json, plates.bin) for OT-ad-visories.
+"""Generate the 404 extras (viewer.js, viewer.json, plates.bin) for OT-ad-visories.
 
 Read README.md first. The codes, the answer and the claim code are typed in at the prompt and
-never written to disk by this script. Copy plates.js into
-OT-ad-visories/docs/site-assets/404/plates/ and commit it there; plates.json and plates.bin go
+never written to disk by this script. Copy viewer.js into
+OT-ad-visories/docs/site-assets/404/plates/ and commit it there; viewer.json and plates.bin go
 into the REWARD KV namespace (keys p and b), never into a repo.
 
     python3 make_plates.py --reward-dir ~/reward --out ./out --check ~/OT-ad-visories
@@ -212,7 +212,7 @@ def main() -> None:
         print(f"demo answer: /{answer}/   claim code: {claim}")
 
     # Every plate is one QR path. The page holds no hotspot map: a tap goes to /api/p, which hit-tests
-    # against plates.json (a KV value, never a site file) and returns the path only on a real hit.
+    # against viewer.json (a KV value, never a site file) and returns the path only on a real hit.
     plates = []   # dicts: kind, key, box, tpl, code
     for (key, _sector, box), code in zip(SCENES, scenes):
         plates.append({"kind": "s", "key": key, "box": box, "tpl": SCENE_TEXT, "code": code})
@@ -236,10 +236,10 @@ def main() -> None:
     data = {"m": QR_MODULES, "u": ["/api/p", "/api/h"]}
     js = (HERE / "plates_template.js").read_text().replace("__DATA__", json.dumps(data, separators=(",", ":")))
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "plates.js").write_text(js)
-    (args.out / "plates.json").write_text(json.dumps(table, separators=(",", ":")))
+    (args.out / "viewer.js").write_text(js)
+    (args.out / "viewer.json").write_text(json.dumps(table, separators=(",", ":")))
     (args.out / "plates.bin").write_bytes(blob)
-    print(f"wrote {args.out}/plates.js (site file), plates.json (KV key p), plates.bin (KV key b; {len(blob) / 1e6:.1f} MB)")
+    print(f"wrote {args.out}/viewer.js (site file), viewer.json (KV key p), plates.bin (KV key b; {len(blob) / 1e6:.1f} MB)")
     print(f"server secrets (set on the Pages project, never in a repo):\n  AR_K={key.hex()}\n  AR_V={verifier}")
 
     if args.check:
@@ -264,7 +264,7 @@ def run_check(site_repo: Path, out: Path, expect: dict, answer: str, claim: str,
     tmp = Path(tempfile.mkdtemp(prefix="plates-check-"))
     src = tmp / "plates"
     src.mkdir()
-    shutil.copy2(out / "plates.js", src / "plates.js")
+    shutil.copy2(out / "viewer.js", src / "viewer.js")
     build_site._NOT_FOUND_EXTRAS_SRC = src
     site = tmp / "site"
     site.mkdir()
@@ -279,7 +279,7 @@ def run_check(site_repo: Path, out: Path, expect: dict, answer: str, claim: str,
 
     job = {"pickOrder": [k for k, _, _ in build_site._NOT_FOUND_SCENES], "site": str(site), "csp": csp, "scenes": [s[0] for s in SCENES],
            "sceneBoxes": {k: b for k, _, b in SCENES}, "lights": [[n, b] for n, b in LIGHTS],
-           "ar_k": ar_k, "ar_v": ar_v, "bin": str(out / "plates.bin"), "table": str(out / "plates.json"), "here": str(HERE), "answer": answer, "miss": answer[:-1] + ("A" if answer[-1] != "A" else "C")}
+           "ar_k": ar_k, "ar_v": ar_v, "bin": str(out / "plates.bin"), "table": str(out / "viewer.json"), "here": str(HERE), "answer": answer, "miss": answer[:-1] + ("A" if answer[-1] != "A" else "C")}
     res = subprocess.run(["node", str(HERE / "check_plates.mjs")], input=json.dumps(job),
                          capture_output=True, text=True, timeout=900)
     if res.returncode:
@@ -299,7 +299,7 @@ def run_check(site_repo: Path, out: Path, expect: dict, answer: str, claim: str,
     for e in result["errors"]:
         print(f"  FAIL console: {e}")
         bad += 1
-    js = (out / "plates.js").read_text()
+    js = (out / "viewer.js").read_text()
     import re
     leaks = [w for w in (ALPHABET, "salt", "pbkdf2", "iterations", "plates.bin", "plates.svg") if w in js]
     leaks += [w for w in ("chemical", "water", "nuclear", "dams") if w in js]
