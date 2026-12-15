@@ -16,22 +16,33 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
   '.webp': 'image/webp', '.png': 'image/png', '.bin': 'application/octet-stream',
   '.woff2': 'font/woff2', '.css': 'text/css' };
 
+// The real Pages Functions run here against a stub KV, so the check exercises the shipped code.
+const { pathToFileURL } = await import('node:url');
+const fnH = await import(pathToFileURL(path.join(job.here, 'arcana_function.js')).href);
+const fnP = await import(pathToFileURL(path.join(job.here, 'arcana_plate.js')).href);
+const env = {
+  AR_K: job.ar_k, AR_V: job.ar_v,
+  REWARD: { async get(k, t) {
+    if (k === 'b') { const b = fs.readFileSync(job.bin); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }
+    if (k === 'p') return JSON.parse(fs.readFileSync(job.table, 'utf8'));
+    return null;
+  } },
+};
+const calls = { p: [] };
+
 const server = http.createServer((req, res) => {
-  if (req.method === 'POST' && req.url === '/api/h') {
-    let body = '';
-    req.on('data', c => body += c);
-    req.on('end', () => {
-      try {
-        const q = String(JSON.parse(body).p || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-        const v = crypto.createHmac('sha256', Buffer.from(job.ar_k, 'hex')).update(q).digest('hex');
-        if (v === job.ar_v) {
-          res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'x-k': job.ar_k });
-          res.end(fs.readFileSync(job.bin));
-          return;
-        }
-      } catch {}
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end('{}');
+  if (req.method === 'POST' && (req.url === '/api/h' || req.url === '/api/p')) {
+    const chunks = [];
+    req.on('data', c => chunks.push(c));
+    req.on('end', async () => {
+      const f = req.url === '/api/h' ? fnH : fnP;
+      const r = await f.onRequestPost({ request: new Request('http://x' + req.url, { method: 'POST', body: Buffer.concat(chunks) }), env });
+      const h = {};
+      r.headers.forEach((v, k) => { h[k] = v; });
+      const body = Buffer.from(await r.arrayBuffer());
+      if (req.url === '/api/p') calls.p.push(body.length);
+      res.writeHead(r.status, h);
+      res.end(body);
     });
     return;
   }
@@ -50,7 +61,7 @@ await new Promise(r => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch();
 const errors = [];
-const out = { shots: {}, errors };
+const out = { shots: {}, errors, behaviour: {} };
 
 async function newPage(viewport, sceneIndex) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
@@ -74,7 +85,7 @@ async function newPage(viewport, sceneIndex) {
 
 async function shoot(page) {
   try {
-    await page.waitForSelector('dialog.pl[open]', { timeout: 3000 });
+    await page.waitForSelector('dialog.pl[open]', { timeout: 5000 });
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(300);
     return (await page.locator('dialog.pl .pl-c').screenshot()).toString('base64');
@@ -117,6 +128,61 @@ for (let i = 0; i < job.scenes.length; i++) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(150);
   }
+  await ctx.close();
+}
+
+// Behaviour: misses show nothing, a quick double tap leaves the plate up, Esc and the button close it,
+// and a reopened plate needs no new request.
+{
+  calls.p.length = 0;
+  const key = job.scenes[3];
+  const { ctx, page } = await newPage({ width: 390, height: 844 }, job.pickOrder.indexOf(key));
+  await page.goto(`${base}/no-such-page-b/`);
+  await page.waitForLoadState('networkidle');
+  const at = (b, fx, fy) => page.evaluate(([key, b, fx, fy]) => {
+    const g = document.querySelector(`.nf-scene[data-scene="${key}"] img`);
+    const r = g.getBoundingClientRect(); let w = r.width, h = r.height;
+    const a = g.naturalWidth / g.naturalHeight; if (w / h > a) w = h * a; else h = w / a;
+    const x = r.left + (r.width - w) / 2, y = r.top + (r.height - h) / 2;
+    return [x + (b[0] + b[2] * fx) / 100 * w, y + (b[1] + b[3] * fy) / 100 * h];
+  }, [key, b, fx, fy]);
+  const b = job.sceneBoxes[key];
+  const open = () => page.evaluate(() => !!document.querySelector('dialog.pl[open]'));
+  const miss = await at([2, 2, 0, 0], 0, 0);
+  await page.mouse.click(miss[0], miss[1]);
+  await page.waitForTimeout(600);
+  out.behaviour['a tap off every plate shows nothing'] = !(await open());
+  const near = await at([b[0] - 6, b[1], 0, 0], 0, 0);
+  await page.mouse.click(near[0], near[1]);
+  await page.waitForTimeout(600);
+  out.behaviour['a tap just outside a plate shows nothing'] = !(await open());
+  const pt = await at(b, 0.5, 0.5);
+  await page.mouse.click(pt[0], pt[1]);
+  await page.mouse.click(pt[0], pt[1]);
+  await page.mouse.click(pt[0], pt[1]);
+  await page.waitForSelector('dialog.pl[open]', { timeout: 5000 });
+  await page.mouse.click(5, 5);
+  await page.waitForTimeout(100);
+  out.behaviour['a backdrop tap straight after opening does not close it'] = await open();
+  out.behaviour['three quick taps open one plate and leave it up'] = (await page.locator('dialog.pl').count()) === 1;
+  await page.waitForTimeout(700);
+  await page.mouse.click(5, 5);
+  await page.waitForTimeout(200);
+  out.behaviour['a later backdrop tap closes it'] = !(await open());
+  const before = calls.p.length;
+  await page.mouse.click(pt[0], pt[1]);
+  await page.waitForTimeout(400);
+  out.behaviour['a found plate reopens without a request'] = (await open()) && calls.p.length === before;
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  out.behaviour['Esc closes it'] = !(await open());
+  await page.mouse.click(pt[0], pt[1]);
+  await page.waitForTimeout(700);
+  await page.locator('.pl-x').click();
+  await page.waitForTimeout(150);
+  out.behaviour['the close button closes it'] = !(await open());
+  const sizes = new Set(calls.p.slice(0, 2));
+  out.behaviour['a miss and an off-target tap get the same 2-byte answer'] = sizes.size === 1 && [...sizes][0] === 2;
   await ctx.close();
 }
 

@@ -17,25 +17,18 @@ generator asks for them at the prompt and writes none of them to disk.
   Valve, Locomotive), then the 16 scene codes in CISA sector order (Chemical … Water, the order of
   `SCENES` in `make_plates.py`). 22 characters. Case and punctuation in the path are ignored.
 - **Server check (since 2026-12-13):** the page no longer derives a key from the path. A plausible path is POSTed to a Pages Function (`arcana_function.js`, route `/api/h`) that compares an HMAC against a secret and, only if right, returns the key for `plates.bin`. Wrong and throttled answers get the same empty reply. Throttle: a Durable Object counter (`arcana_rl_worker.js`), 20 per IP and 600 total per hour. Secrets `AR_K`/`AR_V` are printed once by the generator and set on the Pages project; never commit them.
-- **No static reward:** `plates.bin` is not a site file; it lives in a KV key (`REWARD`, key `b`) and the function returns it with the key in an `x-k` header only for a right answer. The client has no length, alphabet, salt or hash; it only sends paths of 12-64 letters/digits.
-- **Source-only decoys:** the SVG has 3 shared layers that pair with several plates plus unused pairs, 26 decoy clues in all, planned so that with the real codes every one of the 36 characters A-Z, 0-9 leads at least one clue (the 22-character alphabet is not visible). Types: wrong character, character poison, ordering poison, four rabbit holes with a leader. Opaque layer ids. Only the hotspot table says which pair is real.
-- **Reward (old note, before the server check):** visiting `/<answer>/` loads the normal 404 page; `plates.js` derives a key from the
-  path (PBKDF2-SHA256, 600,000 rounds), and if it matches, decrypts `plates.bin` (AES-256-GCM) and
-  turns the page into the reward: preview, three downloads, claim code. Any other path is an
-  ordinary 404, with no sign anything was checked.
+- **No hotspot map in the page (since 2026-12-15):** `plates.js` is ~4 KB and holds no boxes, layers or ids. A tap POSTs the scene key (empty for the banner) and its position (percent of the image) to a Pages Function (`arcana_plate.js`, route `/api/p`), which hit-tests against `plates.json` (KV key `p`) and returns the plate's QR path and box only on a hit; a miss, bad input or a throttled request gets the same `{}`. Click throttle in the same Durable Object, 600 per IP and 30,000 total per hour. There is no `plates.svg`, no XOR layer pair and no decoy layer any more: nothing to dump. Page behaviour: taps are never dropped while a request is out, the first hit opens the plate and later replies are ignored, the plate stays up until the close button or Esc (backdrop taps are ignored for 500 ms), and a found plate reopens from a client cache with no request.
+- **Answer check:** the page POSTs its path to `/api/h` on every 404 load (no length or alphabet test in the client); the function normalises, drops anything outside 12-64 letters/digits before throttling, and compares an HMAC (`AR_V`). Only a right answer gets `plates.bin` (KV key `b`) and the key (`x-k`). Throttle 20 per IP / 3000 total per hour.
+- **KV and secrets:** namespace bound as `REWARD` (keys `p`, `b`), Durable Object binding `RL`, secrets `AR_K`/`AR_V`; none of it is in a repo.
 - **No acknowledgement anywhere.** No decoys, no dead-end pages. Wrong is just "no result".
 
 ## What a source reader sees, and why it doesn't help
 
-- `plates.svg`: 44 layers of random squares. Each QR is two layers; neither scans on its own
-  (the check proves it). The page stacks the pair with `mix-blend-mode: difference`, which XORs
-  them into the real code on screen.
-- Sprite ids are misleading: phone layers carry sector names assigned as a derangement (no scene
-  has its own sector's name); banner layers carry clock labels (`c12`, `c2` …) assigned so that
-  reading them in label order is wrong from any start, in either direction, with no correct
-  neighbouring pair. Tables and symbols are shuffled.
-- `plates.bin`: random bytes without the answer. Even with all 22 codes and the wrong order the
-  search space is about 10^16 orders at 600,000 PBKDF2 rounds each.
+- `plates.js`: the click handler and the answer fetch. No hotspots, QR data, plate ids, hash, salt,
+  length or alphabet; `make_plates.py --check` greps for each.
+- `/api/p` answers only for a real hit and is throttled; probing a grid of positions is a few
+  hundred requests an hour per address against about 16 scenes of 1000 cells each.
+- `plates.bin` is served only for the right path, after the throttle, and is encrypted anyway.
 
 ## Running it
 
@@ -51,16 +44,15 @@ python3 make_plates.py --reward-dir ~/reward --out out --check ~/OT-ad-visories
 
 The check builds a 404-only site from the OT-ad-visories checkout with the real
 Content-Security-Policy, taps every target in Chromium, decodes each QR off the screen, confirms
-no layer scans alone, opens the reward with the answer and confirms a near miss shows nothing.
+the real Pages Functions (run against a stub KV) answer, checks misses, quick repeat taps, Esc and the close button, opens the reward with the answer and confirms a near miss shows nothing.
 It writes screenshots into `out/` (the reward one shows the claim code: do not share or commit).
 
-Then copy `out/plates.js` and `out/plates.svg` (not `plates.bin`: upload it to the KV key above) into
-`OT-ad-visories/docs/site-assets/404/plates/` and commit there. The build links them only when all
-three are present (`_not_found_extras_present` in `scripts/build_site.py`). Removing them reverts
+Then copy `out/plates.js` (not `plates.json` or `plates.bin`: upload them to KV keys `p` and `b`) into
+`OT-ad-visories/docs/site-assets/404/plates/` and commit there. The build links the script only when it is present (`_not_found_extras_present` in `scripts/build_site.py`). Removing them reverts
 the 404 page; nothing secret is ever in that repo's history.
 
-**Regenerating** (a scene changes, a box is off, new reward art) changes every layer and the salt,
-so the same codes still work but all three files change. Re-measure a moved plate in `SCENES` or
+**Regenerating** (a scene changes, a box is off, new reward art) changes the QR paths and the keys,
+so the same codes still work but plates.js (unchanged unless the template is), plates.json and plates.bin are redone. Re-measure a moved plate in `SCENES` or
 `LIGHTS` (percentages of the image).
 
 ## Before real use
