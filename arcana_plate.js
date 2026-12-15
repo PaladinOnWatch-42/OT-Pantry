@@ -6,7 +6,7 @@
 // KV binding REWARD: key "p" holds {"s":{scene:[[x,y,w,h,path],...]},"b":[[x,y,w,h,path],...]}.
 // Durable Object binding RL: a click throttle, looser than the answer throttle in /api/h.
 // Without the binding the function does not throttle.
-const PER_IP = 600, GLOBAL = 30000, WINDOW = 3600000;   // taps per hour
+const PER_IP = 1000, GLOBAL = 30000, WINDOW = 3600000;   // taps per hour
 const none = () => new Response('{}', { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 async function hit(ns, name, cap, win) {
