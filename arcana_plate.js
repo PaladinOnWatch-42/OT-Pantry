@@ -17,7 +17,7 @@ async function hit(ns, name, cap, win) {
 async function allow(env, ip) {
   const ns = env.RL;
   if (!ns) return true;
-  return (await hit(ns, 'tap:' + ip, PER_IP, WINDOW)) && (await hit(ns, 'tap:g', GLOBAL, WINDOW));
+  return (await hit(ns, 'tap1:' + ip, PER_IP, WINDOW)) && (await hit(ns, 'tap1:g', GLOBAL, WINDOW));
 }
 
 export async function onRequestPost({ request, env }) {
