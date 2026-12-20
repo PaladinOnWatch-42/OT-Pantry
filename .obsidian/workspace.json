@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "clippings/new_clips/NASA-AMMOSAIT-GUI.md",
+                "file": "clippings/new_clips/Technologies.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "NASA-AMMOSAIT-GUI"
+              "title": "Technologies"
             }
           }
         ]
@@ -188,8 +188,10 @@
   },
   "active": "ad5b24cbbdc11f9e",
   "lastOpenFiles": [
-    "clippings/new_clips/How to use gRPC with NI Software and Hardware.md",
     "clippings/new_clips/NASA-AMMOSAIT-GUI.md",
+    "clippings/new_clips/Technologies.md",
+    "clippings/processed/How to use gRPC with NI Software and Hardware.md",
+    "clippings/new_clips/How to use gRPC with NI Software and Hardware.md",
     "clippings/new_clips/how to use gPRC with NI software and Hardware.pdf",
     "clippings/new_clips/Thermo Fisher Applied Biosystems Genetic Analyzers.md",
     "clippings/processed/Thermo Fisher Applied Biosystems Genetic Analyzers.md",
@@ -214,8 +216,6 @@
     "clippings/new_clips/Digi XBee Hive Gateway.md",
     "clippings/new_clips/6ES7314-6EH04-0AB0.md",
     "clippings/processed/Proton Pricing Plans - Free & Paid Plans.md",
-    "clippings/new_clips/Proton Pricing Plans - Free & Paid Plans.md",
-    "clippings/processed/Global Vision Solution Provider.md",
-    "clippings/new_clips/Global Vision Solution Provider.md"
+    "clippings/new_clips/Proton Pricing Plans - Free & Paid Plans.md"
   ]
 }
