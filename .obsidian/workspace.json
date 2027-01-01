@@ -11,14 +11,12 @@
             "id": "ad5b24cbbdc11f9e",
             "type": "leaf",
             "state": {
-              "type": "markdown",
+              "type": "pdf",
               "state": {
-                "file": "clippings/new_clips/tDCS Headset - Clinically Tested for Mood, Sleep & Focus.md",
-                "mode": "source",
-                "source": false
+                "file": "clippings/new_clips/ABB_Cyber_Security_Advisory_MWI_CVE-2026-19438.pdf"
               },
-              "icon": "lucide-file",
-              "title": "tDCS Headset - Clinically Tested for Mood, Sleep & Focus"
+              "icon": "lucide-file-text",
+              "title": "ABB_Cyber_Security_Advisory_MWI_CVE-2026-19438"
             }
           }
         ]
@@ -188,10 +186,11 @@
   },
   "active": "ad5b24cbbdc11f9e",
   "lastOpenFiles": [
+    "clippings/new_clips/tDCS Headset - Clinically Tested for Mood, Sleep & Focus.md",
+    "clippings/processed/tDCS Headset - Clinically Tested for Mood, Sleep & Focus.md",
     "clippings/processed/Technologies.md",
     "clippings/processed/NASA-AMMOSAIT-GUI.md",
     "clippings/new_clips/Technologies.md",
-    "clippings/new_clips/tDCS Headset - Clinically Tested for Mood, Sleep & Focus.md",
     "clippings/new_clips/NASA-AMMOSAIT-GUI.md",
     "clippings/processed/How to use gRPC with NI Software and Hardware.md",
     "clippings/new_clips/How to use gRPC with NI Software and Hardware.md",
@@ -215,7 +214,6 @@
     "clippings/new_clips/s71500_TM-MFP_data_product_info_DE-EN_en-US.pdf - SIMATIC Product information for... - ID 109994836 - Industry Support Siemens.md",
     "clippings/new_clips/S71500_tm_mfp_manual_en-US_en-US.pdf - SIMATIC S7-1500 Technology Module TM MFP - ID 109820481 - Industry Support Siemens 1.md",
     "clippings/processed/6ES7314-6EH04-0AB0.md",
-    "clippings/new_clips/S71500_tm_mfp_manual_en-US_en-US.pdf - SIMATIC S7-1500 Technology Module TM MFP - ID 109820481 - Industry Support Siemens.md",
-    "clippings/new_clips/Digi XBee Hive Gateway.md"
+    "clippings/new_clips/S71500_tm_mfp_manual_en-US_en-US.pdf - SIMATIC S7-1500 Technology Module TM MFP - ID 109820481 - Industry Support Siemens.md"
   ]
 }
